@@ -20,6 +20,9 @@ let elapsedPlayingFrames = 0;
 // 과제 완성도와 충돌 한 번당 감점 점수입니다.
 let completion = 100;
 const collisionPenalty = 10;
+const highScoreStorageKey = "myGameHighScore";
+let highScore = Number(localStorage.getItem(highScoreStorageKey)) || 0;
+let isNewHighScore = false;
 let gameState = "start";
 let isMuted = false;
 const hitSound = new Audio("hit.wav");
@@ -276,6 +279,7 @@ function drawPaperParticles() {
 function resetGame() {
 	completion = 100;
 	gameState = "playing";
+	isNewHighScore = false;
 	elapsedPlayingFrames = 0;
 	playerLaneIndex = startingPlayerLaneIndex;
 	collidingEnemyIndices = new Set();
@@ -444,6 +448,11 @@ function gameLoop() {
 		collidingEnemyIndices = currentCollisions;
 		if (completion === 0) {
 			gameState = "gameover";
+			if (completion > highScore) {
+				highScore = completion;
+				localStorage.setItem(highScoreStorageKey, String(highScore));
+				isNewHighScore = true;
+			}
 			playSound(pointSound);
 		}
 	}
@@ -537,6 +546,8 @@ function gameLoop() {
 
 	ctx.textAlign = "right";
 	ctx.fillText(`과제 완성도 ${completion}점`, layout.roadX + layout.roadWidth - layout.hudPadding, layout.hudY);
+	ctx.font = "12px sans-serif";
+	ctx.fillText(`최고 점수 ${highScore}점`, layout.roadX + layout.roadWidth - layout.hudPadding, layout.hudY + 22);
 
 	if (gameState === "start") {
 		ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
@@ -563,9 +574,14 @@ function gameLoop() {
 		ctx.font = "bold 56px sans-serif";
 		ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 60);
 		ctx.font = "28px sans-serif";
-		ctx.fillText(`최종 점수: ${completion}`, canvas.width / 2, canvas.height / 2 + 5);
+		ctx.fillText(`최종 점수: ${completion}`, canvas.width / 2, canvas.height / 2);
+		ctx.font = "22px sans-serif";
+		ctx.fillText(`최고 점수: ${highScore}`, canvas.width / 2, canvas.height / 2 + 38);
+		if (isNewHighScore) {
+			ctx.fillText("신기록!", canvas.width / 2, canvas.height / 2 + 72);
+		}
 		ctx.font = "18px sans-serif";
-		ctx.fillText("R 키를 눌러 다시 시작", canvas.width / 2, canvas.height / 2 + 55);
+		ctx.fillText("R 키를 눌러 다시 시작", canvas.width / 2, canvas.height / 2 + 110);
 	}
 
 	ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
