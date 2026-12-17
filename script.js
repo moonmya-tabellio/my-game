@@ -19,6 +19,10 @@ const maxEnemiesPerLane = 2;
 const framesPerSpeedIncrease = 1800;
 const maxEnemySpeedIncrease = 2;
 let elapsedPlayingFrames = 0;
+const gameDurationMs = 60000;
+const timerSpeedMultiplier = 2;
+let remainingTimeMs = gameDurationMs;
+let lastTimerUpdateTime = 0;
 // 과제 완성도와 충돌 한 번당 감점 점수입니다.
 let completion = 100;
 const collisionPenalty = 10;
@@ -110,6 +114,8 @@ document.addEventListener("keydown", (event) => {
 
 	if (gameState === "start") {
 		gameState = "playing";
+		remainingTimeMs = gameDurationMs;
+		lastTimerUpdateTime = Date.now();
 		if (Object.hasOwn(keys, event.key)) {
 			keys[event.key] = true;
 		}
@@ -131,8 +137,17 @@ document.addEventListener("keydown", (event) => {
 
 	if (event.key.toLowerCase() === "p" && !event.repeat) {
 		if (gameState === "playing") {
-			gameState = "paused";
+			const now = Date.now();
+			const elapsedMs = Math.max(0, now - lastTimerUpdateTime);
+			remainingTimeMs = Math.max(0, remainingTimeMs - elapsedMs * timerSpeedMultiplier);
+			lastTimerUpdateTime = now;
+			if (remainingTimeMs === 0) {
+				endGame();
+			} else {
+				gameState = "paused";
+			}
 		} else if (gameState === "paused") {
+			lastTimerUpdateTime = Date.now();
 			gameState = "playing";
 		}
 		return;
@@ -279,6 +294,17 @@ function playBackgroundMusic() {
 	}
 }
 
+function endGame() {
+	gameState = "gameover";
+	backgroundMusic.pause();
+	if (completion > highScore) {
+		highScore = completion;
+		localStorage.setItem(highScoreStorageKey, String(highScore));
+		isNewHighScore = true;
+	}
+	playSound(pointSound);
+}
+
 function spawnPaperParticles(y) {
 	for (let index = 0; index < 22; index += 1) {
 		const size = 12 + Math.random() * 8;
@@ -340,6 +366,8 @@ function drawPaperParticles() {
 function resetGame() {
 	completion = 100;
 	gameState = "playing";
+	remainingTimeMs = gameDurationMs;
+	lastTimerUpdateTime = Date.now();
 	playBackgroundMusic();
 	isNewHighScore = false;
 	elapsedPlayingFrames = 0;
@@ -479,48 +507,49 @@ function gameLoop() {
 	ctx.clearRect(0, 0, canvas.width, canvas.height);
 
 	if (gameState === "playing") {
-		elapsedPlayingFrames += 1;
-		// 적은 무작위로 정한 레인을 따라가며, 아래로 벗어나면 새 레인 위쪽에서 다시 시작합니다.
-		for (const [index, enemy] of enemies.entries()) {
-			enemy.speed = enemySpeeds[index]
-				+ Math.min(elapsedPlayingFrames / framesPerSpeedIncrease, maxEnemySpeedIncrease);
-			enemy.y += enemy.speed;
-			if (enemy.y - enemy.size > canvas.height) {
-				enemy.y = -enemy.size;
-				enemyLaneIndices[index] = getRandomEnemyLane(index);
-			}
-		}
-		separateEnemiesByLane();
-
-		// 적과 새로 충돌할 때마다 한 번씩 감점합니다.
-		const currentCollisions = new Set();
-		for (const [index, enemy] of enemies.entries()) {
-			const enemyHitbox = {
-				x: enemy.x - enemy.size,
-				y: enemy.y - enemy.size,
-				width: enemy.size * 2,
-				height: enemy.size * 2,
-			};
-			if (checkCollision(playerHitbox, enemyHitbox)) {
-				currentCollisions.add(index);
-				if (!collidingEnemyIndices.has(index)) {
-					console.log("충돌!");
-					completion = Math.max(0, completion - collisionPenalty);
-					spawnPaperParticles(enemy.y);
-					playSound(hitSound);
+		const now = Date.now();
+		const elapsedMs = Math.max(0, now - lastTimerUpdateTime);
+		remainingTimeMs = Math.max(0, remainingTimeMs - elapsedMs * timerSpeedMultiplier);
+		lastTimerUpdateTime = now;
+		if (remainingTimeMs === 0) {
+			endGame();
+		} else {
+			elapsedPlayingFrames += 1;
+			// 적은 무작위로 정한 레인을 따라가며, 아래로 벗어나면 새 레인 위쪽에서 다시 시작합니다.
+			for (const [index, enemy] of enemies.entries()) {
+				enemy.speed = enemySpeeds[index]
+					+ Math.min(elapsedPlayingFrames / framesPerSpeedIncrease, maxEnemySpeedIncrease);
+				enemy.y += enemy.speed;
+				if (enemy.y - enemy.size > canvas.height) {
+					enemy.y = -enemy.size;
+					enemyLaneIndices[index] = getRandomEnemyLane(index);
 				}
 			}
-		}
-		collidingEnemyIndices = currentCollisions;
-		if (completion === 0) {
-			gameState = "gameover";
-			backgroundMusic.pause();
-			if (completion > highScore) {
-				highScore = completion;
-				localStorage.setItem(highScoreStorageKey, String(highScore));
-				isNewHighScore = true;
+			separateEnemiesByLane();
+
+			// 적과 새로 충돌할 때마다 한 번씩 감점합니다.
+			const currentCollisions = new Set();
+			for (const [index, enemy] of enemies.entries()) {
+				const enemyHitbox = {
+					x: enemy.x - enemy.size,
+					y: enemy.y - enemy.size,
+					width: enemy.size * 2,
+					height: enemy.size * 2,
+				};
+				if (checkCollision(playerHitbox, enemyHitbox)) {
+					currentCollisions.add(index);
+					if (!collidingEnemyIndices.has(index)) {
+						console.log("충돌!");
+						completion = Math.max(0, completion - collisionPenalty);
+						spawnPaperParticles(enemy.y);
+						playSound(hitSound);
+					}
+				}
 			}
-			playSound(pointSound);
+			collidingEnemyIndices = currentCollisions;
+			if (completion === 0) {
+				endGame();
+			}
 		}
 	}
 
@@ -605,12 +634,14 @@ function gameLoop() {
 	}
 
 	// 길 위쪽에 제한시간과 과제 완성도를 표시합니다.
-	ctx.fillStyle = colors.text;
+	const remainingSeconds = Math.ceil(remainingTimeMs / 1000);
+	ctx.fillStyle = remainingSeconds <= 10 ? "#ff3333" : colors.text;
 	ctx.font = "16px sans-serif";
 	ctx.textBaseline = "top";
 	ctx.textAlign = "left";
-	ctx.fillText("제한시간 60초", layout.roadX + layout.hudPadding, layout.hudY);
+	ctx.fillText(`제한시간 ${remainingSeconds}초`, layout.roadX + layout.hudPadding, layout.hudY);
 
+	ctx.fillStyle = colors.text;
 	ctx.textAlign = "right";
 	ctx.fillText(`과제 완성도 ${completion}점`, layout.roadX + layout.roadWidth - layout.hudPadding, layout.hudY);
 	ctx.font = "12px sans-serif";
