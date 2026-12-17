@@ -21,6 +21,9 @@ let elapsedPlayingFrames = 0;
 let completion = 100;
 const collisionPenalty = 10;
 let gameState = "start";
+let isMuted = false;
+const hitSound = new Audio("hit.wav");
+const pointSound = new Audio("point.wav");
 // true이면 충돌 판정 영역을 빨간 테두리로 표시합니다.
 const showHitbox = true;
 
@@ -88,6 +91,12 @@ let paperParticles = [];
 // ===== ③ 이벤트 =====
 document.addEventListener("keydown", (event) => {
 	console.log(event.key);
+	if (event.key.toLowerCase() === "m" && !event.repeat) {
+		isMuted = !isMuted;
+		hitSound.muted = isMuted;
+		pointSound.muted = isMuted;
+	}
+
 	if (gameState === "start") {
 		gameState = "playing";
 		if (Object.hasOwn(keys, event.key)) {
@@ -186,6 +195,24 @@ function checkCollision(rectA, rectB) {
 		&& rectA.x + rectA.width > rectB.x
 		&& rectA.y < rectB.y + rectB.height
 		&& rectA.y + rectA.height > rectB.y;
+}
+
+function playSound(audio) {
+	if (isMuted || audio.error) {
+		return;
+	}
+
+	audio.currentTime = 0;
+	const playRequest = audio.play();
+	if (playRequest !== undefined) {
+		playRequest.catch((error) => {
+			if (error.name !== "NotAllowedError"
+				&& error.name !== "NotSupportedError"
+				&& error.name !== "AbortError") {
+				console.error("효과음 재생 실패:", error);
+			}
+		});
+	}
 }
 
 function spawnPaperParticles(y) {
@@ -410,12 +437,14 @@ function gameLoop() {
 					console.log("충돌!");
 					completion = Math.max(0, completion - collisionPenalty);
 					spawnPaperParticles(enemy.y);
+					playSound(hitSound);
 				}
 			}
 		}
 		collidingEnemyIndices = currentCollisions;
 		if (completion === 0) {
 			gameState = "gameover";
+			playSound(pointSound);
 		}
 	}
 
@@ -538,6 +567,14 @@ function gameLoop() {
 		ctx.font = "18px sans-serif";
 		ctx.fillText("R 키를 눌러 다시 시작", canvas.width / 2, canvas.height / 2 + 55);
 	}
+
+	ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+	ctx.fillRect(canvas.width - 112, canvas.height - 28, 104, 20);
+	ctx.fillStyle = colors.text;
+	ctx.font = "12px sans-serif";
+	ctx.textAlign = "right";
+	ctx.textBaseline = "top";
+	ctx.fillText(isMuted ? "음소거 켬 (M)" : "음소거 끔 (M)", canvas.width - 8, canvas.height - 24);
 
 	requestAnimationFrame(gameLoop);
 }
