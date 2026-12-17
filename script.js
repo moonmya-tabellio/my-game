@@ -2,6 +2,9 @@
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 const isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+const pauseButton = document.getElementById("pause-button");
+const muteButton = document.getElementById("mute-button");
+document.body.classList.toggle("touch-device", isTouchDevice);
 
 // ===== ② 상태 변수 =====
 // 현재 눌린 좌우 방향키와 플레이어가 있는 레인을 저장합니다.
@@ -104,10 +107,7 @@ let paperParticles = [];
 document.addEventListener("keydown", (event) => {
 	console.log(event.key);
 	if (event.key.toLowerCase() === "m" && !event.repeat) {
-		isMuted = !isMuted;
-		hitSound.muted = isMuted;
-		pointSound.muted = isMuted;
-		backgroundMusic.muted = isMuted;
+		toggleMute();
 	}
 	if (backgroundMusic.paused && !isMuted && gameState !== "gameover") {
 		playBackgroundMusic();
@@ -137,20 +137,7 @@ document.addEventListener("keydown", (event) => {
 	}
 
 	if (event.key.toLowerCase() === "p" && !event.repeat) {
-		if (gameState === "playing") {
-			const now = Date.now();
-			const elapsedMs = Math.max(0, now - lastTimerUpdateTime);
-			remainingTimeMs = Math.max(0, remainingTimeMs - elapsedMs * timerSpeedMultiplier);
-			lastTimerUpdateTime = now;
-			if (remainingTimeMs === 0) {
-				endGame();
-			} else {
-				gameState = "paused";
-			}
-		} else if (gameState === "paused") {
-			lastTimerUpdateTime = Date.now();
-			gameState = "playing";
-		}
+		togglePause();
 		return;
 	}
 
@@ -188,6 +175,9 @@ document.addEventListener("keyup", (event) => {
 	}
 });
 
+pauseButton.addEventListener("click", togglePause);
+muteButton.addEventListener("click", toggleMute);
+
 canvas.addEventListener("touchstart", (event) => {
 	event.preventDefault();
 	const touch = event.changedTouches[0];
@@ -219,11 +209,19 @@ canvas.addEventListener("touchmove", (event) => {
 }, { passive: false });
 
 document.addEventListener("touchstart", (event) => {
-	if (gameState !== "start") {
+	if (event.target instanceof Element && event.target.closest("#mobile-controls")) {
+		return;
+	}
+	if (gameState !== "start" && gameState !== "gameover") {
 		return;
 	}
 
 	event.preventDefault();
+	if (gameState === "gameover") {
+		resetGame();
+		return;
+	}
+
 	if (backgroundMusic.paused && !isMuted) {
 		playBackgroundMusic();
 	}
@@ -233,6 +231,42 @@ document.addEventListener("touchstart", (event) => {
 }, { passive: false });
 
 // ===== ④ 함수들 =====
+function toggleMute() {
+	isMuted = !isMuted;
+	hitSound.muted = isMuted;
+	pointSound.muted = isMuted;
+	backgroundMusic.muted = isMuted;
+	updateMobileButtons();
+}
+
+function togglePause() {
+	if (gameState === "playing") {
+		const now = Date.now();
+		const elapsedMs = Math.max(0, now - lastTimerUpdateTime);
+		remainingTimeMs = Math.max(0, remainingTimeMs - elapsedMs * timerSpeedMultiplier);
+		lastTimerUpdateTime = now;
+		if (remainingTimeMs === 0) {
+			endGame();
+		} else {
+			gameState = "paused";
+		}
+	} else if (gameState === "paused") {
+		lastTimerUpdateTime = Date.now();
+		gameState = "playing";
+	}
+	updateMobileButtons();
+}
+
+function updateMobileButtons() {
+	const isPaused = gameState === "paused";
+	pauseButton.hidden = gameState !== "playing" && !isPaused;
+	pauseButton.textContent = isPaused ? "▶" : "Ⅱ";
+	pauseButton.setAttribute("aria-label", isPaused ? "게임 재개" : "일시정지");
+	muteButton.textContent = isMuted ? "🔇" : "🔊";
+	muteButton.setAttribute("aria-label", isMuted ? "음소거 해제" : "음소거");
+	muteButton.setAttribute("aria-pressed", String(isMuted));
+}
+
 function getRandomEnemyLane(excludedIndex = -1) {
 	const laneCounts = Array(layout.laneCount).fill(0);
 	for (const [index, laneIndex] of enemyLaneIndices.entries()) {
@@ -764,17 +798,24 @@ function gameLoop() {
 			ctx.fillText("신기록!", canvas.width / 2, canvas.height / 2 + 72);
 		}
 		ctx.font = "18px sans-serif";
-		ctx.fillText("R 키를 눌러 다시 시작", canvas.width / 2, canvas.height / 2 + 110);
+		ctx.fillText(
+			isTouchDevice ? "화면을 터치해 다시 시작" : "R 키를 눌러 다시 시작",
+			canvas.width / 2,
+			canvas.height / 2 + 110,
+		);
 	}
 
-	ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
-	ctx.fillRect(canvas.width - 112, canvas.height - 28, 104, 20);
-	ctx.fillStyle = colors.text;
-	ctx.font = "12px sans-serif";
-	ctx.textAlign = "right";
-	ctx.textBaseline = "top";
-	ctx.fillText(isMuted ? "음소거 켬 (M)" : "음소거 끔 (M)", canvas.width - 8, canvas.height - 24);
+	if (!isTouchDevice) {
+		ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+		ctx.fillRect(canvas.width - 112, canvas.height - 28, 104, 20);
+		ctx.fillStyle = colors.text;
+		ctx.font = "12px sans-serif";
+		ctx.textAlign = "right";
+		ctx.textBaseline = "top";
+		ctx.fillText(isMuted ? "음소거 켬 (M)" : "음소거 끔 (M)", canvas.width - 8, canvas.height - 24);
+	}
 
+	updateMobileButtons();
 	requestAnimationFrame(gameLoop);
 }
 

@@ -9,6 +9,12 @@
   <script src="script.js" defer></script>
 </head>
 <body>
-  <canvas id="game" width="800" height="600"></canvas>
+  <div id="game-container">
+    <canvas id="game" width="800" height="600"></canvas>
+    <div id="mobile-controls">
+      <button id="pause-button" type="button" aria-label="일시정지">Ⅱ</button>
+      <button id="mute-button" type="button" aria-label="음소거" aria-pressed="false">🔊</button>
+    </div>
+  </div>
 </body>
 </html>
