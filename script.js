@@ -1,6 +1,8 @@
+// ===== ① 준비 =====
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 
+// ===== ② 상태 변수 =====
 // 현재 눌린 좌우 방향키와 플레이어가 있는 레인을 저장합니다.
 const keys = {
 	ArrowLeft: false,
@@ -68,6 +70,62 @@ const colors = {
 const vanishingX = canvas.width / 2;
 const enemyLaneIndices = [];
 
+for (let index = 0; index < enemyCount; index += 1) {
+	enemyLaneIndices.push(getRandomEnemyLane());
+}
+
+const enemies = Array.from({ length: enemyCount }, (_, index) => ({
+	x: getLaneX(enemyLaneIndices[index], 0),
+	y: -enemySize,
+	speed: enemySpeeds[index],
+	size: enemySize,
+}));
+
+let cloudOffsetY = 0;
+let collidingEnemyIndices = new Set();
+let paperParticles = [];
+
+// ===== ③ 이벤트 =====
+document.addEventListener("keydown", (event) => {
+	console.log(event.key);
+	if (gameState === "gameover") {
+		if (event.key.toLowerCase() === "r" && !event.repeat) {
+			resetGame();
+		}
+		if (event.key.startsWith("Arrow") || event.key === " ") {
+			event.preventDefault();
+		}
+		return;
+	}
+
+	if (Object.hasOwn(keys, event.key)) {
+		// 키를 누르고 있는 동안 반복 이동하지 않도록 최초 입력만 처리합니다.
+		if (!keys[event.key]) {
+			if (event.key === "ArrowLeft") {
+				playerLaneIndex = Math.max(0, playerLaneIndex - 1);
+			} else {
+				playerLaneIndex = Math.min(layout.laneCount - 1, playerLaneIndex + 1);
+			}
+		}
+		keys[event.key] = true;
+	}
+
+	if (event.key.startsWith("Arrow") || event.key === " ") {
+		event.preventDefault();
+	}
+});
+
+document.addEventListener("keyup", (event) => {
+	if (Object.hasOwn(keys, event.key)) {
+		keys[event.key] = false;
+	}
+
+	if (event.key.startsWith("Arrow") || event.key === " ") {
+		event.preventDefault();
+	}
+});
+
+// ===== ④ 함수들 =====
 function getRandomEnemyLane(excludedIndex = -1) {
 	const laneCounts = Array(layout.laneCount).fill(0);
 	for (const [index, laneIndex] of enemyLaneIndices.entries()) {
@@ -87,17 +145,6 @@ function getRandomEnemyLane(excludedIndex = -1) {
 	}
 	return availableLaneSlots[Math.floor(Math.random() * availableLaneSlots.length)];
 }
-
-for (let index = 0; index < enemyCount; index += 1) {
-	enemyLaneIndices.push(getRandomEnemyLane());
-}
-
-const enemies = Array.from({ length: enemyCount }, (_, index) => ({
-	x: getLaneX(enemyLaneIndices[index], 0),
-	y: -enemySize,
-	speed: enemySpeeds[index],
-	size: enemySize,
-}));
 
 // 깊이에 따라 도로 안에서의 레인 위치와 물체 크기를 계산합니다.
 function getPerspectiveDepth(y) {
@@ -129,10 +176,6 @@ function checkCollision(rectA, rectB) {
 		&& rectA.y < rectB.y + rectB.height
 		&& rectA.y + rectA.height > rectB.y;
 }
-
-let cloudOffsetY = 0;
-let collidingEnemyIndices = new Set();
-let paperParticles = [];
 
 function spawnPaperParticles(y) {
 	for (let index = 0; index < 22; index += 1) {
@@ -310,6 +353,7 @@ function drawWindows() {
 }
 // ===== 창문 그리기 끝 =====
 
+// ===== ⑤ 게임 루프 =====
 function gameLoop() {
 	updatePaperParticles();
 
@@ -472,43 +516,5 @@ function gameLoop() {
 	requestAnimationFrame(gameLoop);
 }
 
+// ===== ⑥ 시동 =====
 gameLoop();
-
-document.addEventListener("keydown", (event) => {
-	console.log(event.key);
-	if (gameState === "gameover") {
-		if (event.key.toLowerCase() === "r" && !event.repeat) {
-			resetGame();
-		}
-		if (event.key.startsWith("Arrow") || event.key === " ") {
-			event.preventDefault();
-		}
-		return;
-	}
-
-	if (Object.hasOwn(keys, event.key)) {
-		// 키를 누르고 있는 동안 반복 이동하지 않도록 최초 입력만 처리합니다.
-		if (!keys[event.key]) {
-			if (event.key === "ArrowLeft") {
-				playerLaneIndex = Math.max(0, playerLaneIndex - 1);
-			} else {
-				playerLaneIndex = Math.min(layout.laneCount - 1, playerLaneIndex + 1);
-			}
-		}
-		keys[event.key] = true;
-	}
-
-	if (event.key.startsWith("Arrow") || event.key === " ") {
-		event.preventDefault();
-	}
-});
-
-document.addEventListener("keyup", (event) => {
-	if (Object.hasOwn(keys, event.key)) {
-		keys[event.key] = false;
-	}
-
-	if (event.key.startsWith("Arrow") || event.key === " ") {
-		event.preventDefault();
-	}
-});
