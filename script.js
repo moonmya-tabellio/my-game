@@ -20,7 +20,7 @@ let elapsedPlayingFrames = 0;
 // 과제 완성도와 충돌 한 번당 감점 점수입니다.
 let completion = 100;
 const collisionPenalty = 10;
-let gameState = "playing";
+let gameState = "start";
 // true이면 충돌 판정 영역을 빨간 테두리로 표시합니다.
 const showHitbox = true;
 
@@ -88,6 +88,17 @@ let paperParticles = [];
 // ===== ③ 이벤트 =====
 document.addEventListener("keydown", (event) => {
 	console.log(event.key);
+	if (gameState === "start") {
+		gameState = "playing";
+		if (Object.hasOwn(keys, event.key)) {
+			keys[event.key] = true;
+		}
+		if (event.key.startsWith("Arrow") || event.key === " ") {
+			event.preventDefault();
+		}
+		return;
+	}
+
 	if (gameState === "gameover") {
 		if (event.key.toLowerCase() === "r" && !event.repeat) {
 			resetGame();
@@ -498,7 +509,22 @@ function gameLoop() {
 	ctx.textAlign = "right";
 	ctx.fillText(`과제 완성도 ${completion}점`, layout.roadX + layout.roadWidth - layout.hudPadding, layout.hudY);
 
-	if (gameState === "gameover") {
+	if (gameState === "start") {
+		ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+		ctx.fillRect(0, 0, canvas.width, canvas.height);
+		ctx.fillStyle = colors.text;
+		ctx.textAlign = "center";
+		ctx.textBaseline = "middle";
+		ctx.font = "bold 48px sans-serif";
+		ctx.fillText("(내 게임 제목)", canvas.width / 2, canvas.height / 2 - 100);
+		ctx.font = "20px sans-serif";
+		ctx.fillText("(설명)", canvas.width / 2, canvas.height / 2 - 35);
+		ctx.fillText("(예: 방향키로 이동)", canvas.width / 2, canvas.height / 2 + 5);
+		if (Math.floor(Date.now() / 500) % 2 === 0) {
+			ctx.font = "16px sans-serif";
+			ctx.fillText("아무 키나 눌러 시작", canvas.width / 2, canvas.height / 2 + 95);
+		}
+	} else if (gameState === "gameover") {
 		// 게임 오버 안내를 화면 가운데에 표시합니다.
 		ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
 		ctx.fillRect(0, 0, canvas.width, canvas.height);
