@@ -187,6 +187,36 @@ document.addEventListener("keyup", (event) => {
 	}
 });
 
+canvas.addEventListener("touchstart", (event) => {
+	event.preventDefault();
+	const touch = event.changedTouches[0];
+	if (!touch) {
+		return;
+	}
+
+	if (backgroundMusic.paused && !isMuted && gameState !== "gameover") {
+		playBackgroundMusic();
+	}
+
+	if (gameState === "start") {
+		gameState = "playing";
+		remainingTimeMs = gameDurationMs;
+		lastTimerUpdateTime = Date.now();
+		return;
+	}
+	if (gameState !== "playing") {
+		return;
+	}
+
+	const canvasBounds = canvas.getBoundingClientRect();
+	const direction = touch.clientX < canvasBounds.left + canvasBounds.width / 2 ? -1 : 1;
+	playerLaneIndex = Math.max(0, Math.min(layout.laneCount - 1, playerLaneIndex + direction));
+}, { passive: false });
+
+canvas.addEventListener("touchmove", (event) => {
+	event.preventDefault();
+}, { passive: false });
+
 // ===== ④ 함수들 =====
 function getRandomEnemyLane(excludedIndex = -1) {
 	const laneCounts = Array(layout.laneCount).fill(0);
