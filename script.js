@@ -635,17 +635,32 @@ function gameLoop() {
 
 	// 길 위쪽에 제한시간과 과제 완성도를 표시합니다.
 	const remainingSeconds = Math.ceil(remainingTimeMs / 1000);
+	const hudBoxFill = "rgba(15, 23, 42, 0.86)";
+	const hudBoxBorder = "rgba(255, 255, 255, 0.7)";
+	const timerBoxX = layout.roadX + layout.hudPadding - 8;
+	const scoreBoxRight = layout.roadX + layout.roadWidth - layout.hudPadding;
+
+	ctx.fillStyle = hudBoxFill;
+	ctx.fillRect(timerBoxX, layout.hudY - 6, 126, 32);
+	ctx.strokeStyle = hudBoxBorder;
+	ctx.strokeRect(timerBoxX, layout.hudY - 6, 126, 32);
+
+	ctx.fillStyle = hudBoxFill;
+	ctx.fillRect(scoreBoxRight - 190, layout.hudY - 8, 190, 48);
+	ctx.strokeStyle = hudBoxBorder;
+	ctx.strokeRect(scoreBoxRight - 190, layout.hudY - 8, 190, 48);
+
 	ctx.fillStyle = remainingSeconds <= 10 ? "#ff3333" : colors.text;
 	ctx.font = "16px sans-serif";
 	ctx.textBaseline = "top";
-	ctx.textAlign = "left";
-	ctx.fillText(`제한시간 ${remainingSeconds}초`, layout.roadX + layout.hudPadding, layout.hudY);
+	ctx.textAlign = "center";
+	ctx.fillText(`제한시간 ${remainingSeconds}초`, timerBoxX + 63, layout.hudY + 2);
 
 	ctx.fillStyle = colors.text;
-	ctx.textAlign = "right";
-	ctx.fillText(`과제 완성도 ${completion}점`, layout.roadX + layout.roadWidth - layout.hudPadding, layout.hudY);
+	ctx.textAlign = "center";
+	ctx.fillText(`과제 완성도 ${completion}점`, scoreBoxRight - 95, layout.hudY - 1);
 	ctx.font = "12px sans-serif";
-	ctx.fillText(`최고 점수 ${highScore}점`, layout.roadX + layout.roadWidth - layout.hudPadding, layout.hudY + 22);
+	ctx.fillText(`최고 점수 ${highScore}점`, scoreBoxRight - 95, layout.hudY + 19);
 
 	if (gameState === "start") {
 		ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
@@ -653,14 +668,25 @@ function gameLoop() {
 		ctx.fillStyle = colors.text;
 		ctx.textAlign = "center";
 		ctx.textBaseline = "middle";
-		ctx.font = "bold 48px sans-serif";
-		ctx.fillText("(내 게임 제목)", canvas.width / 2, canvas.height / 2 - 100);
-		ctx.font = "20px sans-serif";
-		ctx.fillText("(설명)", canvas.width / 2, canvas.height / 2 - 35);
-		ctx.fillText("(예: 방향키로 이동)", canvas.width / 2, canvas.height / 2 + 5);
+		ctx.font = "bold 38px sans-serif";
+		ctx.fillText("우당탕탕 과제 제출 기한을 지켜라", canvas.width / 2, canvas.height / 2 - 140);
+		ctx.font = "18px sans-serif";
+		ctx.fillText(
+			"플레이어가 과제를 들고 교수님 연구실로 달리면서 장애물을 피하는 게임",
+			canvas.width / 2,
+			canvas.height / 2 - 85,
+		);
+		ctx.font = "16px sans-serif";
+		ctx.fillText("방향키를 사용하여 방해물을 피하기", canvas.width / 2, canvas.height / 2 - 25);
+		ctx.fillText("방해물과 1번 부딪히면 완성도가 10점씩 깎임", canvas.width / 2, canvas.height / 2 + 5);
+		ctx.fillText(
+			"제한시간 내에 방해물을 피하고 완성도 높은 과제를 제출하자",
+			canvas.width / 2,
+			canvas.height / 2 + 35,
+		);
 		if (Math.floor(Date.now() / 500) % 2 === 0) {
 			ctx.font = "16px sans-serif";
-			ctx.fillText("아무 키나 눌러 시작", canvas.width / 2, canvas.height / 2 + 95);
+			ctx.fillText("아무 키나 눌러 시작", canvas.width / 2, canvas.height / 2 + 110);
 		}
 	} else if (gameState === "paused") {
 		ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
