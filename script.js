@@ -1,6 +1,7 @@
 // ===== ① 준비 =====
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
+const isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
 
 // ===== ② 상태 변수 =====
 // 현재 눌린 좌우 방향키와 플레이어가 있는 레인을 저장합니다.
@@ -215,6 +216,20 @@ canvas.addEventListener("touchstart", (event) => {
 
 canvas.addEventListener("touchmove", (event) => {
 	event.preventDefault();
+}, { passive: false });
+
+document.addEventListener("touchstart", (event) => {
+	if (gameState !== "start") {
+		return;
+	}
+
+	event.preventDefault();
+	if (backgroundMusic.paused && !isMuted) {
+		playBackgroundMusic();
+	}
+	gameState = "playing";
+	remainingTimeMs = gameDurationMs;
+	lastTimerUpdateTime = Date.now();
 }, { passive: false });
 
 // ===== ④ 함수들 =====
@@ -716,7 +731,11 @@ function gameLoop() {
 		);
 		if (Math.floor(Date.now() / 500) % 2 === 0) {
 			ctx.font = "16px sans-serif";
-			ctx.fillText("아무 키나 눌러 시작", canvas.width / 2, canvas.height / 2 + 110);
+			ctx.fillText(
+				isTouchDevice ? "화면을 터치해 시작" : "아무 키나 눌러 시작",
+				canvas.width / 2,
+				canvas.height / 2 + 110,
+			);
 		}
 	} else if (gameState === "paused") {
 		ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
