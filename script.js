@@ -12,6 +12,8 @@ const keys = {
 // 적의 개수, 크기, 시작 속도를 설정합니다.
 const enemyCount = 5;
 const enemySize = 15;
+const extraEnemySpacing = 24;
+const minEnemyCenterDistance = enemySize * 2 + extraEnemySpacing;
 const enemySpeeds = [2.3, 2.8, 3.3, 3.8, 4.3];
 const maxEnemiesPerLane = 2;
 const framesPerSpeedIncrease = 1800;
@@ -220,6 +222,26 @@ function checkCollision(rectA, rectB) {
 		&& rectA.x + rectA.width > rectB.x
 		&& rectA.y < rectB.y + rectB.height
 		&& rectA.y + rectA.height > rectB.y;
+}
+
+function separateEnemiesByLane() {
+	for (let laneIndex = 0; laneIndex < layout.laneCount; laneIndex += 1) {
+		const laneEnemies = enemies
+			.filter((_, index) => enemyLaneIndices[index] === laneIndex)
+			.sort((enemyA, enemyB) => enemyB.y - enemyA.y);
+
+		for (let index = 1; index < laneEnemies.length; index += 1) {
+			const aheadEnemy = laneEnemies[index - 1];
+			const behindEnemy = laneEnemies[index];
+			if (aheadEnemy.y - behindEnemy.y < minEnemyCenterDistance) {
+				behindEnemy.y = aheadEnemy.y - minEnemyCenterDistance;
+			}
+		}
+	}
+
+	for (const [index, enemy] of enemies.entries()) {
+		enemy.x = getLaneX(enemyLaneIndices[index], getPerspectiveDepth(enemy.y));
+	}
 }
 
 function playSound(audio) {
@@ -467,8 +489,8 @@ function gameLoop() {
 				enemy.y = -enemy.size;
 				enemyLaneIndices[index] = getRandomEnemyLane(index);
 			}
-			enemy.x = getLaneX(enemyLaneIndices[index], getPerspectiveDepth(enemy.y));
 		}
+		separateEnemiesByLane();
 
 		// 적과 새로 충돌할 때마다 한 번씩 감점합니다.
 		const currentCollisions = new Set();
