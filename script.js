@@ -27,6 +27,8 @@ let gameState = "start";
 let isMuted = false;
 const hitSound = new Audio("hit.wav");
 const pointSound = new Audio("point.wav");
+const backgroundMusic = new Audio("main.bgm.wav");
+backgroundMusic.loop = true;
 // true이면 충돌 판정 영역을 빨간 테두리로 표시합니다.
 const showHitbox = true;
 
@@ -98,6 +100,10 @@ document.addEventListener("keydown", (event) => {
 		isMuted = !isMuted;
 		hitSound.muted = isMuted;
 		pointSound.muted = isMuted;
+		backgroundMusic.muted = isMuted;
+	}
+	if (backgroundMusic.paused && !isMuted && gameState !== "gameover") {
+		playBackgroundMusic();
 	}
 
 	if (gameState === "start") {
@@ -115,6 +121,22 @@ document.addEventListener("keydown", (event) => {
 		if (event.key.toLowerCase() === "r" && !event.repeat) {
 			resetGame();
 		}
+		if (event.key.startsWith("Arrow") || event.key === " ") {
+			event.preventDefault();
+		}
+		return;
+	}
+
+	if (event.key.toLowerCase() === "p" && !event.repeat) {
+		if (gameState === "playing") {
+			gameState = "paused";
+		} else if (gameState === "paused") {
+			gameState = "playing";
+		}
+		return;
+	}
+
+	if (gameState === "paused") {
 		if (event.key.startsWith("Arrow") || event.key === " ") {
 			event.preventDefault();
 		}
@@ -218,6 +240,23 @@ function playSound(audio) {
 	}
 }
 
+function playBackgroundMusic() {
+	if (isMuted || gameState === "gameover" || backgroundMusic.error) {
+		return;
+	}
+
+	const playRequest = backgroundMusic.play();
+	if (playRequest !== undefined) {
+		playRequest.catch((error) => {
+			if (error.name !== "NotAllowedError"
+				&& error.name !== "NotSupportedError"
+				&& error.name !== "AbortError") {
+				console.error("배경 음악 재생 실패:", error);
+			}
+		});
+	}
+}
+
 function spawnPaperParticles(y) {
 	for (let index = 0; index < 22; index += 1) {
 		const size = 12 + Math.random() * 8;
@@ -279,6 +318,7 @@ function drawPaperParticles() {
 function resetGame() {
 	completion = 100;
 	gameState = "playing";
+	playBackgroundMusic();
 	isNewHighScore = false;
 	elapsedPlayingFrames = 0;
 	playerLaneIndex = startingPlayerLaneIndex;
@@ -387,7 +427,9 @@ function drawWindow(side, shape) {
 }
 
 function drawWindows() {
-	cloudOffsetY += layout.cloudSpeed;
+	if (gameState !== "paused") {
+		cloudOffsetY += layout.cloudSpeed;
+	}
 	for (const shape of layout.windowShapes) {
 		drawWindow(-1, shape);
 		drawWindow(1, shape);
@@ -397,7 +439,9 @@ function drawWindows() {
 
 // ===== ⑤ 게임 루프 =====
 function gameLoop() {
-	updatePaperParticles();
+	if (gameState !== "paused") {
+		updatePaperParticles();
+	}
 
 	// 플레이어를 현재 레인의 가운데에 배치합니다.
 	const playerDepth = getPerspectiveDepth(layout.playerBodyY + layout.playerBodySize / 2);
@@ -448,6 +492,7 @@ function gameLoop() {
 		collidingEnemyIndices = currentCollisions;
 		if (completion === 0) {
 			gameState = "gameover";
+			backgroundMusic.pause();
 			if (completion > highScore) {
 				highScore = completion;
 				localStorage.setItem(highScoreStorageKey, String(highScore));
@@ -564,6 +609,16 @@ function gameLoop() {
 			ctx.font = "16px sans-serif";
 			ctx.fillText("아무 키나 눌러 시작", canvas.width / 2, canvas.height / 2 + 95);
 		}
+	} else if (gameState === "paused") {
+		ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+		ctx.fillRect(0, 0, canvas.width, canvas.height);
+		ctx.fillStyle = colors.text;
+		ctx.textAlign = "center";
+		ctx.textBaseline = "middle";
+		ctx.font = "bold 48px sans-serif";
+		ctx.fillText("일시정지", canvas.width / 2, canvas.height / 2 - 20);
+		ctx.font = "18px sans-serif";
+		ctx.fillText("P 키를 눌러 계속", canvas.width / 2, canvas.height / 2 + 35);
 	} else if (gameState === "gameover") {
 		// 게임 오버 안내를 화면 가운데에 표시합니다.
 		ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
@@ -596,4 +651,5 @@ function gameLoop() {
 }
 
 // ===== ⑥ 시동 =====
+playBackgroundMusic();
 gameLoop();
